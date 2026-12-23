@@ -13,11 +13,17 @@
 # limitations under the License.
 from pathlib import Path
 
-import httpx
+import httpx2
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
 
 from .asset import Asset
+from .auth import (
+    get_oauth_token_error_message,
+    get_request_auth,
+    get_verify_ssl,
+    is_oauth,
+)
 from .utils import (
     FILE_UPLOAD_ERRORS,
     WILDFIRE_HTTP_TIMEOUT,
@@ -32,7 +38,7 @@ TEST_PDF_NAME = "wildfire_test_connectivity.pdf"
 TEST_PDF_PATH = Path(__file__).parents[1] / "templates" / TEST_PDF_NAME
 
 
-def _error_detail(response: httpx.Response) -> str:
+def _error_detail(response: httpx2.Response) -> str:
     return get_error_detail(response, FILE_UPLOAD_ERRORS)
 
 
@@ -42,12 +48,13 @@ def run_test_connectivity(asset: Asset) -> None:
         raise ActionFailure(f'Test pdf file not found at "{TEST_PDF_PATH}"')
 
     logger.progress("Detonating test pdf file for checking connectivity")
-    verify = asset.verify_server_cert if asset.verify_server_cert is not None else True
+    verify = get_verify_ssl(asset)
     base_url = f"{asset.base_url.rstrip('/')}/publicapi/"
     try:
         with (
             TEST_PDF_PATH.open("rb") as payload,
-            httpx.Client(
+            httpx2.Client(
+                auth=get_request_auth(asset),
                 base_url=base_url,
                 verify=verify,
                 timeout=WILDFIRE_HTTP_TIMEOUT,
@@ -56,11 +63,14 @@ def run_test_connectivity(asset: Asset) -> None:
         ):
             response = client.post(
                 "submit/file",
-                data={"apikey": asset.api_key},
+                data={} if is_oauth(asset) else {"apikey": asset.api_key},
                 files={"file": (TEST_PDF_NAME, payload)},
+                extensions={"wildfire_uploads": (payload,)},
             )
-    except httpx.HTTPError as exc:
-        raise ActionFailure(f"REST Api to server failed: {exc}") from exc
+    except httpx2.HTTPError as exc:
+        raise ActionFailure(
+            get_oauth_token_error_message(exc) or f"REST Api to server failed: {exc}"
+        ) from exc
     except OSError as exc:
         raise ActionFailure(
             f'Unable to open test pdf file at "{TEST_PDF_PATH}": {exc}'
@@ -68,7 +78,7 @@ def run_test_connectivity(asset: Asset) -> None:
 
     try:
         response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
+    except httpx2.HTTPStatusError as exc:
         detail = _error_detail(response)
         raise ActionFailure(
             "REST Api Call returned error, "

@@ -16,7 +16,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 from soar_sdk.app import App
 from soar_sdk.exceptions import ActionFailure
@@ -94,7 +94,7 @@ def test_make_request_valid_endpoints_keep_encoding_query_and_publicapi_scope(
     endpoint: str,
 ) -> None:
     validated = _relative_endpoint(endpoint)
-    with httpx.Client(base_url="https://example.invalid/publicapi/") as client:
+    with httpx2.Client(base_url="https://example.invalid/publicapi/") as client:
         request = client.build_request("POST", validated)
 
     assert validated == endpoint
@@ -117,7 +117,7 @@ def test_make_request_accepts_json_and_raw_query_parameters() -> None:
 @pytest.mark.parametrize("query", ['{"format": "xml"}', "?format=xml"])
 def test_make_request_preserves_endpoint_query_and_duplicate_keys(query: str) -> None:
     endpoint = _query_parameters(query, "get/report?hash=sample&format=json")
-    with httpx.Client(base_url="https://example.invalid/publicapi/") as client:
+    with httpx2.Client(base_url="https://example.invalid/publicapi/") as client:
         request = client.build_request("POST", endpoint)
 
     assert request.url.params.multi_items() == [

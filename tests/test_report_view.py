@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import importlib
 import re
 from pathlib import Path
 from typing import Any
@@ -21,6 +20,7 @@ from soar_sdk.action_results import ActionOutput, ActionResult
 from soar_sdk.models.view import ViewContext
 from soar_sdk.views.template_renderer import get_template_renderer
 
+import src
 from src.app import create_wildfire_connector_app
 from src.views.report import build_report_context
 
@@ -76,7 +76,8 @@ def test_manifest_view_paths_resolve_through_action_modules() -> None:
 
         view_path = f"{view_handler.__module__}.{view_handler.__name__}"
         path_parts = view_path.split(".")
-        resolved: Any = importlib.import_module(path_parts[0])
+        assert path_parts[0] == "src"
+        resolved: Any = src
         for path_part in path_parts[1:]:
             resolved = getattr(resolved, path_part)
 

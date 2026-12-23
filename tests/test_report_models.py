@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from importlib import import_module
 import json
 from pathlib import Path
 from typing import Any, get_args, get_type_hints
@@ -20,11 +19,19 @@ import pytest
 from soar_sdk.action_results import PermissiveActionOutput
 from soar_sdk.app import App
 
+from src.actions import detonate_file, detonate_url, get_report
 from src.actions.detonate_file import DetonateFileOutput
 from src.actions.detonate_url import DetonateUrlOutput
 from src.actions.get_report import GetReportOutput
 from src.app import create_wildfire_connector_app
 from src.utils import normalize_wildfire_report_response
+
+
+REPORT_MODULES = {
+    "detonate_file": detonate_file,
+    "detonate_url": detonate_url,
+    "get_report": get_report,
+}
 
 
 @pytest.mark.parametrize(
@@ -38,7 +45,7 @@ from src.utils import normalize_wildfire_report_response
 def test_native_common_file_information_matches_legacy_contract(
     action_name: str, output_name: str
 ) -> None:
-    module = import_module(f"src.actions.{action_name}")
+    module = REPORT_MODULES[action_name]
     output = getattr(module, output_name)
     fields = {field["data_path"]: field for field in output._to_json_schema()}
     prefix = "action_result.data.*.file_info."
@@ -78,7 +85,7 @@ def test_native_common_file_information_matches_legacy_contract(
 def test_common_and_apk_information_remain_at_original_runtime_paths(
     action_name: str,
 ) -> None:
-    module = import_module(f"src.actions.{action_name}")
+    module = REPORT_MODULES[action_name]
     output_class = (
         module.GetReportOutput
         if action_name == "get_report"
@@ -124,7 +131,7 @@ def test_common_and_apk_information_remain_at_original_runtime_paths(
 def test_native_report_models_declare_distinct_entry_contracts(
     action_name, output_name, summary_fields, extracted_entry
 ) -> None:
-    module = import_module(f"src.actions.{action_name}")
+    module = REPORT_MODULES[action_name]
     output = getattr(module, output_name)
     assert issubclass(output, PermissiveActionOutput)
     assert get_type_hints(getattr(module, action_name))["return"] is output

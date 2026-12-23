@@ -15,7 +15,7 @@ from soar_sdk.abstract import SOARClient
 import math
 import time
 
-import httpx
+import httpx2
 from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
@@ -23,6 +23,12 @@ from soar_sdk.models.view import ViewContext
 from soar_sdk.params import Param, Params
 
 from ..asset import Asset
+from ..auth import (
+    get_oauth_token_error_message,
+    get_request_auth,
+    get_verify_ssl,
+    is_oauth,
+)
 from ..utils import (
     GET_REPORT_ERRORS,
     VERDICT_MESSAGES,
@@ -421,10 +427,11 @@ def get_report(
     params: GetReportParams, soar: SOARClient, asset: Asset
 ) -> GetReportOutput:
     """Retrieve a WildFire report for an existing sample hash."""
-    verify = asset.verify_server_cert if asset.verify_server_cert is not None else True
+    verify = get_verify_ssl(asset)
     base_url = f"{asset.base_url.rstrip('/')}/publicapi/"
     try:
-        with httpx.Client(
+        with httpx2.Client(
+            auth=get_request_auth(asset),
             base_url=base_url,
             verify=verify,
             timeout=WILDFIRE_HTTP_TIMEOUT,
@@ -433,12 +440,12 @@ def get_report(
             logger.progress("Getting verdict for: %s", params.id)
             verdict_response = client.post(
                 "get/verdict",
-                data={"apikey": asset.api_key},
+                data={} if is_oauth(asset) else {"apikey": asset.api_key},
                 files={"hash": ("", params.id)},
             )
             try:
                 verdict_response.raise_for_status()
-            except httpx.HTTPStatusError as exc:
+            except httpx2.HTTPStatusError as exc:
                 detail = get_error_detail(verdict_response, GET_REPORT_ERRORS)
                 raise ActionFailure(
                     "REST Api Call returned error, "
@@ -474,17 +481,17 @@ def get_report(
                 report_response = client.post(
                     "get/report",
                     data={
-                        "apikey": asset.api_key,
+                        **({} if is_oauth(asset) else {"apikey": asset.api_key}),
                         "format": "xml",
                         "hash": params.id,
                     },
                 )
-                if report_response.status_code == httpx.codes.NOT_FOUND:
+                if report_response.status_code == httpx2.codes.NOT_FOUND:
                     time.sleep(POLL_INTERVAL_SECONDS)
                     continue
                 try:
                     report_response.raise_for_status()
-                except httpx.HTTPStatusError as exc:
+                except httpx2.HTTPStatusError as exc:
                     detail = get_error_detail(report_response, GET_REPORT_ERRORS)
                     raise ActionFailure(
                         "REST Api Call returned error, "
@@ -496,7 +503,9 @@ def get_report(
                         **normalize_wildfire_report_response(report_data)
                     )
                 time.sleep(POLL_INTERVAL_SECONDS)
-    except httpx.HTTPError as exc:
-        raise ActionFailure(f"REST Api to server failed: {exc}") from exc
+    except httpx2.HTTPError as exc:
+        raise ActionFailure(
+            get_oauth_token_error_message(exc) or f"REST Api to server failed: {exc}"
+        ) from exc
 
     raise ActionFailure("Reached max polling attempts.")

@@ -14,14 +14,14 @@
 from typing import Any
 from xml.parsers.expat import ExpatError
 
-import httpx
+import httpx2
 import xmltodict
 from bs4 import BeautifulSoup
 from soar_sdk.abstract import SOARClient
 from soar_sdk.exceptions import ActionFailure
 
 
-WILDFIRE_HTTP_TIMEOUT = httpx.Timeout(
+WILDFIRE_HTTP_TIMEOUT = httpx2.Timeout(
     connect=10.0,
     read=60.0,
     write=60.0,
@@ -59,7 +59,7 @@ GET_REPORT_ERRORS = {
 
 
 def get_error_detail(
-    response: httpx.Response, error_descriptions: dict[int, str] | None = None
+    response: httpx2.Response, error_descriptions: dict[int, str] | None = None
 ) -> str:
     """Extract legacy vendor messages, retaining action-specific status fallbacks."""
     detail = response.text.strip()
@@ -82,7 +82,7 @@ def get_error_detail(
     return detail or (error_descriptions or {}).get(response.status_code, "N/A")
 
 
-def parse_wildfire_xml(response: httpx.Response) -> dict[str, object]:
+def parse_wildfire_xml(response: httpx2.Response) -> dict[str, object]:
     """Parse a WildFire XML response and return its payload."""
     try:
         parsed = xmltodict.parse(response.text)

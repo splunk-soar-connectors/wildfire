@@ -15,7 +15,7 @@ import json
 import math
 import time
 
-import httpx
+import httpx2
 from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.exceptions import ActionFailure
@@ -24,6 +24,12 @@ from soar_sdk.models.view import ViewContext
 from soar_sdk.params import Param, Params
 
 from ..asset import Asset
+from ..auth import (
+    get_oauth_token_error_message,
+    get_request_auth,
+    get_verify_ssl,
+    is_oauth,
+)
 from ..utils import (
     FILE_UPLOAD_ERRORS,
     GET_REPORT_ERRORS,
@@ -1449,17 +1455,17 @@ def display_detonate_url_report(
 
 
 def _get_verdict(
-    client: httpx.Client, asset: Asset, *, task_id: str | None, url: str | None
+    client: httpx2.Client, asset: Asset, *, task_id: str | None, url: str | None
 ) -> tuple[int, str]:
     field, value = ("hash", task_id) if task_id else ("url", url)
     response = client.post(
         "get/verdict",
-        data={"apikey": asset.api_key},
+        data={} if is_oauth(asset) else {"apikey": asset.api_key},
         files={field: ("", value)},
     )
     try:
         response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
+    except httpx2.HTTPStatusError as exc:
         detail = get_error_detail(response, FILE_UPLOAD_ERRORS)
         raise ActionFailure(
             "REST Api Call returned error, "
@@ -1477,23 +1483,27 @@ def _get_verdict(
 
 
 def _poll_report(
-    client: httpx.Client, asset: Asset, *, task_id: str | None, url: str | None
+    client: httpx2.Client, asset: Asset, *, task_id: str | None, url: str | None
 ) -> dict[str, object]:
     max_attempts = math.ceil(asset.timeout * 60 / POLL_INTERVAL_SECONDS)
     report_data = (
-        {"apikey": asset.api_key, "format": "xml", "hash": task_id}
+        {
+            **({} if is_oauth(asset) else {"apikey": asset.api_key}),
+            "format": "xml",
+            "hash": task_id,
+        }
         if task_id
-        else {"apikey": asset.api_key, "url": url}
+        else {**({} if is_oauth(asset) else {"apikey": asset.api_key}), "url": url}
     )
     for attempt in range(1, max_attempts + 1):
         logger.progress("Polling attempt %s of %s", attempt, max_attempts)
         response = client.post("get/report", data=report_data)
-        if response.status_code == httpx.codes.NOT_FOUND:
+        if response.status_code == httpx2.codes.NOT_FOUND:
             time.sleep(POLL_INTERVAL_SECONDS)
             continue
         try:
             response.raise_for_status()
-        except httpx.HTTPStatusError as exc:
+        except httpx2.HTTPStatusError as exc:
             detail = get_error_detail(response, GET_REPORT_ERRORS)
             raise ActionFailure(
                 "REST Api Call returned error, "
@@ -1528,10 +1538,11 @@ def _detonation_result_data(
 def detonate_url(
     params: DetonateUrlParams, soar: SOARClient, asset: Asset
 ) -> DetonateUrlOutput:
-    verify = asset.verify_server_cert if asset.verify_server_cert is not None else True
+    verify = get_verify_ssl(asset)
     base_url = f"{asset.base_url.rstrip('/')}/publicapi/"
     try:
-        with httpx.Client(
+        with httpx2.Client(
+            auth=get_request_auth(asset),
             base_url=base_url,
             verify=verify,
             timeout=WILDFIRE_HTTP_TIMEOUT,
@@ -1542,12 +1553,12 @@ def detonate_url(
             if params.is_file:
                 response = client.post(
                     "submit/url",
-                    data={"apikey": asset.api_key},
+                    data={} if is_oauth(asset) else {"apikey": asset.api_key},
                     files={"url": ("", params.url)},
                 )
                 try:
                     response.raise_for_status()
-                except httpx.HTTPStatusError as exc:
+                except httpx2.HTTPStatusError as exc:
                     detail = get_error_detail(response, FILE_UPLOAD_ERRORS)
                     raise ActionFailure(
                         "REST Api Call returned error, "
@@ -1592,5 +1603,7 @@ def detonate_url(
             soar.set_summary(PermissiveActionOutput(**summary))
             result_data = _detonation_result_data(response_data, report_data)
             return DetonateUrlOutput(**result_data)
-    except httpx.HTTPError as exc:
-        raise ActionFailure(f"REST Api to server failed: {exc}") from exc
+    except httpx2.HTTPError as exc:
+        raise ActionFailure(
+            get_oauth_token_error_message(exc) or f"REST Api to server failed: {exc}"
+        ) from exc

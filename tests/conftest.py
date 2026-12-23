@@ -13,7 +13,7 @@
 # limitations under the License.
 import os
 from collections.abc import Callable
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 import pytest
 from dotenv import find_dotenv, load_dotenv
@@ -21,11 +21,16 @@ from soar_sdk.app import App
 from soar_sdk.shims.phantom.encryption_helper import encryption_helper
 
 from src.app import create_wildfire_connector_app
+from src.asset import API_KEY_AUTH, OAUTH_AUTH
 
 
 class WildFireAssetConfig(TypedDict):
     base_url: str
-    api_key: str
+    auth_method: str
+    api_key: NotRequired[str]
+    client_id: NotRequired[str]
+    client_secret: NotRequired[str]
+    tsg_id: NotRequired[str]
     verify_server_cert: bool
 
 
@@ -35,14 +40,23 @@ WildFireActionInputFactory = Callable[[str, str, list[dict[str, Any]]], dict[str
 @pytest.fixture(scope="session")
 def wildfire_asset_config() -> WildFireAssetConfig:
     """Load the real WildFire asset configuration without logging credentials."""
-    if not os.getenv("WILDFIRE_BASE_URL") or not os.getenv("WILDFIRE_API_KEY"):
-        env_path = find_dotenv(usecwd=True)
-        if env_path:
-            load_dotenv(env_path, override=False)
-
+    env_path = find_dotenv(usecwd=True)
+    if env_path:
+        load_dotenv(env_path, override=False)
+    auth_method = os.getenv("WILDFIRE_AUTH_METHOD", API_KEY_AUTH)
+    if auth_method not in {API_KEY_AUTH, OAUTH_AUTH}:
+        pytest.fail("WILDFIRE_AUTH_METHOD must match a supported authentication method")
+    credential_fields = (
+        ("client_id", "client_secret", "tsg_id")
+        if auth_method == OAUTH_AUTH
+        else ("api_key",)
+    )
     missing = [
         name
-        for name in ("WILDFIRE_BASE_URL", "WILDFIRE_API_KEY")
+        for name in (
+            "WILDFIRE_BASE_URL",
+            *(f"WILDFIRE_{field.upper()}" for field in credential_fields),
+        )
         if not os.getenv(name)
     ]
     if missing:
@@ -55,11 +69,14 @@ def wildfire_asset_config() -> WildFireAssetConfig:
     if verify_value not in {"true", "false"}:
         pytest.fail("WILDFIRE_VERIFY_SERVER_CERT must be 'true' or 'false'")
 
-    return {
+    config: WildFireAssetConfig = {
         "base_url": os.environ["WILDFIRE_BASE_URL"],
-        "api_key": os.environ["WILDFIRE_API_KEY"],
+        "auth_method": auth_method,
         "verify_server_cert": verify_value == "true",
     }
+    for field in credential_fields:
+        config[field] = os.environ[f"WILDFIRE_{field.upper()}"]
+    return config
 
 
 @pytest.fixture
@@ -78,21 +95,28 @@ def wildfire_action_input(
     def create(
         identifier: str, action: str, parameters: list[dict[str, Any]]
     ) -> dict[str, Any]:
+        config = {
+            "app_version": "4.1.0",
+            "directory": ".",
+            "main_module": "src.app:app",
+            "base_url": wildfire_asset_config["base_url"],
+            "verify_server_cert": wildfire_asset_config["verify_server_cert"],
+            "auth_method": wildfire_asset_config["auth_method"],
+        }
+        for field in ("api_key", "client_id", "client_secret", "tsg_id"):
+            if field in wildfire_asset_config:
+                value = wildfire_asset_config[field]
+                config[field] = (
+                    encryption_helper.encrypt(value, salt=asset_id)
+                    if field in {"api_key", "client_secret"}
+                    else value
+                )
         return {
             "identifier": identifier,
             "action": action,
             "asset_id": asset_id,
             "container_id": 456,
-            "config": {
-                "app_version": "4.0.0",
-                "directory": ".",
-                "main_module": "src.app:app",
-                "base_url": wildfire_asset_config["base_url"],
-                "verify_server_cert": wildfire_asset_config["verify_server_cert"],
-                "api_key": encryption_helper.encrypt(
-                    wildfire_asset_config["api_key"], salt=asset_id
-                ),
-            },
+            "config": config,
             "parameters": parameters,
         }
 

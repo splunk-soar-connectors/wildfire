@@ -30,7 +30,7 @@ PROXY_ENVIRONMENT_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY")
 def _apply_soar_proxy_environment(
     environment_variables: Mapping[str, EnvironmentVariable],
 ) -> Iterator[None]:
-    """Expose SOAR-managed proxy values to httpx for one synchronous app run."""
+    """Expose SOAR-managed proxy values to httpx2 for one synchronous app run."""
     supplied_proxies = {
         name: environment_variables[name].value
         for name in PROXY_ENVIRONMENT_VARIABLES
@@ -53,7 +53,7 @@ class WildFireApp(App):
     """WildFire app with legacy-compatible SOAR proxy propagation."""
 
     def handle(self, raw_input_data: str, handle: int | None = None) -> str:
-        """Run an action with SOAR-managed HTTP proxies visible to httpx."""
+        """Run an action with SOAR-managed HTTP proxies visible to httpx2."""
         input_data = InputSpecification.model_validate_json(raw_input_data)
         with _apply_soar_proxy_environment(input_data.environment_variables):
             return super().handle(raw_input_data, handle)

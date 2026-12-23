@@ -11,14 +11,14 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import httpx
+import httpx2
 
 from src.actions.save_report import _error_detail
 
 
 def test_save_report_error_detail_restores_legacy_status_message() -> None:
-    assert _error_detail(httpx.Response(404)) == "The report was not found"
+    assert _error_detail(httpx2.Response(404)) == "The report was not found"
 
 
 def test_save_report_error_detail_prefers_response_body() -> None:
-    assert _error_detail(httpx.Response(404, text="Vendor detail")) == "Vendor detail"
+    assert _error_detail(httpx2.Response(404, text="Vendor detail")) == "Vendor detail"

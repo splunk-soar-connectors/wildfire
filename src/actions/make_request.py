@@ -15,12 +15,18 @@ import json
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-import httpx
+import httpx2
 from soar_sdk.action_results import MakeRequestOutput
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.params import MakeRequestParams, Param
 
 from ..asset import Asset
+from ..auth import (
+    get_oauth_token_error_message,
+    get_request_auth,
+    get_verify_ssl,
+    is_oauth,
+)
 from ..utils import WILDFIRE_HTTP_TIMEOUT, get_error_detail
 
 
@@ -34,8 +40,8 @@ class WildFireMakeRequestParams(MakeRequestParams):
     )
     body: str = Param(
         description=(
-            "Request form fields as a JSON object. The configured WildFire API key "
-            "is added automatically. File uploads are not supported."
+            "Request form fields as a JSON object. The configured authentication "
+            "is applied automatically. File uploads are not supported."
         ),
         required=False,
     )
@@ -99,7 +105,7 @@ def _query_parameters(value: str, endpoint: str) -> str:
             raise ActionFailure(
                 "The query_parameters parameter must be a JSON object or query string"
             )
-        query_string = str(httpx.QueryParams(parsed))
+        query_string = str(httpx2.QueryParams(parsed))
     if not query_string:
         return endpoint
     separator = "&" if "?" in endpoint else "?"
@@ -111,12 +117,15 @@ def make_request(params: WildFireMakeRequestParams, asset: Asset) -> MakeRequest
     endpoint = _relative_endpoint(params.endpoint)
     headers = _json_object(params.headers, "headers") if params.headers else {}
     body = _json_object(params.body, "body") if params.body else {}
-    body["apikey"] = asset.api_key
+    if is_oauth(asset):
+        body.pop("apikey", None)
+    else:
+        body["apikey"] = asset.api_key
 
     if params.query_parameters:
         endpoint = _query_parameters(params.query_parameters, endpoint)
 
-    timeout: httpx.Timeout | int = WILDFIRE_HTTP_TIMEOUT
+    timeout: httpx2.Timeout | int = WILDFIRE_HTTP_TIMEOUT
     if params.timeout is not None:
         if params.timeout <= 0:
             raise ActionFailure("The timeout parameter must be greater than zero")
@@ -124,9 +133,10 @@ def make_request(params: WildFireMakeRequestParams, asset: Asset) -> MakeRequest
 
     base_url = f"{asset.base_url.rstrip('/')}/publicapi/"
     try:
-        with httpx.Client(
+        with httpx2.Client(
+            auth=get_request_auth(asset),
             base_url=base_url,
-            verify=params.verify_ssl,
+            verify=get_verify_ssl(asset, params.verify_ssl),
             timeout=timeout,
             follow_redirects=False,
         ) as client:
@@ -137,14 +147,16 @@ def make_request(params: WildFireMakeRequestParams, asset: Asset) -> MakeRequest
                 data=body,
             )
         response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
+    except httpx2.HTTPStatusError as exc:
         detail = get_error_detail(exc.response)
         raise ActionFailure(
             "REST Api Call returned error, "
             f"status_code: {exc.response.status_code}, detail: {detail}"
         ) from exc
-    except httpx.HTTPError as exc:
-        raise ActionFailure(f"REST Api to server failed: {exc}") from exc
+    except httpx2.HTTPError as exc:
+        raise ActionFailure(
+            get_oauth_token_error_message(exc) or f"REST Api to server failed: {exc}"
+        ) from exc
 
     return MakeRequestOutput(
         status_code=response.status_code,

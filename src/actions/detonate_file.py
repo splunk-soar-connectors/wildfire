@@ -14,7 +14,7 @@
 import math
 import time
 
-import httpx
+import httpx2
 from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import (
     ActionOutput,
@@ -28,6 +28,12 @@ from soar_sdk.models.view import ViewContext
 from soar_sdk.params import Param, Params
 
 from ..asset import Asset
+from ..auth import (
+    get_oauth_token_error_message,
+    get_request_auth,
+    get_verify_ssl,
+    is_oauth,
+)
 from ..utils import (
     FILE_UPLOAD_ERRORS,
     GET_REPORT_ERRORS,
@@ -478,24 +484,26 @@ def display_detonate_file_report(
     return build_report_context(context, outputs, is_url=False)
 
 
-def _poll_report(client: httpx.Client, asset: Asset, task_id: str) -> dict[str, object]:
+def _poll_report(
+    client: httpx2.Client, asset: Asset, task_id: str
+) -> dict[str, object]:
     max_attempts = math.ceil(asset.timeout * 60 / POLL_INTERVAL_SECONDS)
     for attempt in range(1, max_attempts + 1):
         logger.progress("Polling attempt %s of %s", attempt, max_attempts)
         response = client.post(
             "get/report",
             data={
-                "apikey": asset.api_key,
+                **({} if is_oauth(asset) else {"apikey": asset.api_key}),
                 "format": "xml",
                 "hash": task_id,
             },
         )
-        if response.status_code == httpx.codes.NOT_FOUND:
+        if response.status_code == httpx2.codes.NOT_FOUND:
             time.sleep(POLL_INTERVAL_SECONDS)
             continue
         try:
             response.raise_for_status()
-        except httpx.HTTPStatusError as exc:
+        except httpx2.HTTPStatusError as exc:
             detail = get_error_detail(response, GET_REPORT_ERRORS)
             raise ActionFailure(
                 "REST Api Call returned error, "
@@ -512,12 +520,15 @@ def _poll_report(client: httpx.Client, asset: Asset, task_id: str) -> dict[str, 
 def _submission_failure_result(
     params: DetonateFileParams,
     upload_data: dict[str, object],
-    error: ActionFailure | OSError | httpx.HTTPError,
+    error: ActionFailure | OSError | httpx2.HTTPError,
 ) -> ActionResult:
     failure = (
         error
         if isinstance(error, ActionFailure)
-        else ActionFailure(f"REST Api to server failed: {error}")
+        else ActionFailure(
+            get_oauth_token_error_message(error)
+            or f"REST Api to server failed: {error}"
+        )
     )
     failure.set_action_name("detonate file")
     result = ActionResult(False, str(failure), params.model_dump())
@@ -528,6 +539,7 @@ def _submission_failure_result(
 def detonate_file(
     params: DetonateFileParams, soar: SOARClient, asset: Asset
 ) -> DetonateFileOutput:
+    auth = get_request_auth(asset)
     attachments = soar.vault.get_attachment(
         vault_id=params.vault_id, container_id=soar.get_executing_container_id()
     )
@@ -538,10 +550,11 @@ def detonate_file(
     sha256 = attachment.metadata.get("sha256") or attachment.hash
     if not sha256:
         raise ActionFailure("Unable to get meta info of vault file")
-    verify = asset.verify_server_cert if asset.verify_server_cert is not None else True
+    verify = get_verify_ssl(asset)
     base_url = f"{asset.base_url.rstrip('/')}/publicapi/"
     try:
-        with httpx.Client(
+        with httpx2.Client(
+            auth=auth,
             base_url=base_url,
             verify=verify,
             timeout=WILDFIRE_HTTP_TIMEOUT,
@@ -551,20 +564,20 @@ def detonate_file(
             report_response = client.post(
                 "get/report",
                 data={
-                    "apikey": asset.api_key,
+                    **({} if is_oauth(asset) else {"apikey": asset.api_key}),
                     "format": "xml",
                     "hash": sha256,
                 },
             )
             upload_data: dict[str, object] = {}
-            if report_response.status_code == httpx.codes.OK:
+            if report_response.status_code == httpx2.codes.OK:
                 report_data = parse_wildfire_xml(report_response)
-            elif report_response.status_code == httpx.codes.NOT_FOUND:
+            elif report_response.status_code == httpx2.codes.NOT_FOUND:
                 report_data = {}
             else:
                 try:
                     report_response.raise_for_status()
-                except httpx.HTTPStatusError as exc:
+                except httpx2.HTTPStatusError as exc:
                     detail = get_error_detail(report_response, GET_REPORT_ERRORS)
                     raise ActionFailure(
                         "REST Api Call returned error, "
@@ -578,12 +591,13 @@ def detonate_file(
                 with attachment.open("rb") as payload:
                     upload_response = client.post(
                         "submit/file",
-                        data={"apikey": asset.api_key},
+                        data={} if is_oauth(asset) else {"apikey": asset.api_key},
                         files={"file": (file_name, payload)},
+                        extensions={"wildfire_uploads": (payload,)},
                     )
                 try:
                     upload_response.raise_for_status()
-                except httpx.HTTPStatusError as exc:
+                except httpx2.HTTPStatusError as exc:
                     detail = get_error_detail(upload_response, FILE_UPLOAD_ERRORS)
                     raise ActionFailure(
                         "REST Api Call returned error, "
@@ -603,12 +617,14 @@ def detonate_file(
                             "Task id not part of response, can't continue"
                         )
                     report_data = _poll_report(client, asset, task_id)
-                except (ActionFailure, OSError, httpx.HTTPError) as exc:
+                except (ActionFailure, OSError, httpx2.HTTPError) as exc:
                     # Keep the model annotation for the SDK schema; failed results
                     # must carry the submission data without claiming success.
                     return _submission_failure_result(params, upload_data, exc)  # type: ignore[return-value]
-    except (OSError, httpx.HTTPError) as exc:
-        raise ActionFailure(f"REST Api to server failed: {exc}") from exc
+    except (OSError, httpx2.HTTPError) as exc:
+        raise ActionFailure(
+            get_oauth_token_error_message(exc) or f"REST Api to server failed: {exc}"
+        ) from exc
 
     data = normalize_wildfire_report_response({**upload_data, **report_data})
     file_info = report_data.get("file_info")

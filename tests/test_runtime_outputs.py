@@ -13,7 +13,7 @@
 # limitations under the License.
 from typing import get_type_hints
 
-import httpx
+import httpx2
 import pytest
 from pydantic import ValidationError
 from soar_sdk.action_results import ActionOutput, ActionResult, PermissiveActionOutput
@@ -40,6 +40,7 @@ from src.actions.save_report import (
     save_report,
 )
 from src.app import create_wildfire_connector_app
+from src.auth import SCM_AUTH_URL
 
 
 @pytest.mark.parametrize(
@@ -60,8 +61,12 @@ from src.app import create_wildfire_connector_app
             "Unable to parse reply from device: invalid XML",
         ),
         (
-            httpx.ReadTimeout("report request timed out"),
+            httpx2.ReadTimeout("report request timed out"),
             "REST Api to server failed: report request timed out",
+        ),
+        (
+            httpx2.ReadTimeout("", request=httpx2.Request("POST", SCM_AUTH_URL)),
+            "Timed out connecting to the OAuth2 token endpoint at Strata Cloud Manager (ReadTimeout)",
         ),
         (
             OSError("report connection closed"),

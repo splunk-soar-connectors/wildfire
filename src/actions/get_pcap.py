@@ -11,13 +11,19 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import httpx
+import httpx2
 from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import ActionOutput, OutputField
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.params import Param, Params
 
 from ..asset import Asset
+from ..auth import (
+    get_oauth_token_error_message,
+    get_request_auth,
+    get_verify_ssl,
+    is_oauth,
+)
 from ..utils import WILDFIRE_HTTP_TIMEOUT, add_bytes_to_vault, get_error_detail
 
 GET_PCAP_ERRORS = {
@@ -32,7 +38,7 @@ GET_PCAP_ERRORS = {
 }
 
 
-def _error_detail(response: httpx.Response) -> str:
+def _error_detail(response: httpx2.Response) -> str:
     return get_error_detail(response, GET_PCAP_ERRORS)
 
 
@@ -148,32 +154,36 @@ def _get_platform_id(platform: str) -> int | None:
 
 
 def _download_pcap(asset: Asset, sample_hash: str, platform_id: int | None) -> bytes:
-    verify = asset.verify_server_cert if asset.verify_server_cert is not None else True
+    verify = get_verify_ssl(asset)
     last_error: ActionFailure | None = None
 
     for candidate_id in _platform_attempts(platform_id):
         data: dict[str, str | int] = {
-            "apikey": asset.api_key,
+            **({} if is_oauth(asset) else {"apikey": asset.api_key}),
             "hash": sample_hash,
         }
         if candidate_id is not None:
             data["platform"] = candidate_id
 
         try:
-            response = httpx.post(
+            response = httpx2.post(
                 f"{asset.base_url.rstrip('/')}/publicapi/get/pcap",
+                auth=get_request_auth(asset),
                 data=data,
                 verify=verify,
                 timeout=WILDFIRE_HTTP_TIMEOUT,
                 follow_redirects=True,
             )
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
+            token_error = get_oauth_token_error_message(exc)
+            if token_error:
+                raise ActionFailure(token_error) from exc
             last_error = ActionFailure(f"REST Api to server failed: {exc}")
             continue
 
         try:
             response.raise_for_status()
-        except httpx.HTTPStatusError:
+        except httpx2.HTTPStatusError:
             last_error = ActionFailure(
                 "REST Api Call returned error, "
                 f"status_code: {response.status_code}, detail: {_error_detail(response)}"

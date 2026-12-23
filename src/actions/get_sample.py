@@ -12,12 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from soar_sdk.abstract import SOARClient
-import httpx
+import httpx2
 from soar_sdk.action_results import ActionOutput, OutputField
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.params import Param, Params
 
 from ..asset import Asset
+from ..auth import (
+    get_oauth_token_error_message,
+    get_request_auth,
+    get_verify_ssl,
+    is_oauth,
+)
 from ..utils import WILDFIRE_HTTP_TIMEOUT, add_bytes_to_vault, get_error_detail
 
 GET_SAMPLE_ERRORS = {
@@ -32,7 +38,7 @@ GET_SAMPLE_ERRORS = {
 }
 
 
-def _error_detail(response: httpx.Response) -> str:
+def _error_detail(response: httpx2.Response) -> str:
     return get_error_detail(response, GET_SAMPLE_ERRORS)
 
 
@@ -80,21 +86,27 @@ def _classify_sample(content: bytes) -> tuple[str, str]:
 
 
 def get_sample(params: GetFileParams, soar: SOARClient, asset: Asset) -> GetFileOutput:
-    verify = asset.verify_server_cert if asset.verify_server_cert is not None else True
+    verify = get_verify_ssl(asset)
     try:
-        response = httpx.post(
+        response = httpx2.post(
             f"{asset.base_url.rstrip('/')}/publicapi/get/sample",
-            data={"apikey": asset.api_key, "hash": params.hash},
+            auth=get_request_auth(asset),
+            data={
+                **({} if is_oauth(asset) else {"apikey": asset.api_key}),
+                "hash": params.hash,
+            },
             verify=verify,
             timeout=WILDFIRE_HTTP_TIMEOUT,
             follow_redirects=True,
         )
-    except httpx.HTTPError as exc:
-        raise ActionFailure(f"REST Api to server failed: {exc}") from exc
+    except httpx2.HTTPError as exc:
+        raise ActionFailure(
+            get_oauth_token_error_message(exc) or f"REST Api to server failed: {exc}"
+        ) from exc
 
     try:
         response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
+    except httpx2.HTTPStatusError as exc:
         raise ActionFailure(
             "REST Api Call returned error, "
             f"status_code: {response.status_code}, detail: {_error_detail(response)}"

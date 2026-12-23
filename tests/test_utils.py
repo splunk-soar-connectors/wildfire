@@ -13,7 +13,7 @@
 # limitations under the License.
 from copy import deepcopy
 
-import httpx
+import httpx2
 import pytest
 
 from src.utils import (
@@ -58,13 +58,13 @@ from src.utils import (
 def test_error_details_preserve_legacy_extraction_and_fallbacks(
     content_type: str, body: str, expected: str
 ) -> None:
-    response = httpx.Response(401, text=body, headers={"Content-Type": content_type})
+    response = httpx2.Response(401, text=body, headers={"Content-Type": content_type})
 
     assert get_error_detail(response, {401: "API key invalid"}) == expected
 
 
 def test_error_detail_without_vendor_message_or_status_mapping() -> None:
-    assert get_error_detail(httpx.Response(599)) == "N/A"
+    assert get_error_detail(httpx2.Response(599)) == "N/A"
 
 
 @pytest.mark.parametrize(
@@ -85,7 +85,7 @@ def test_error_detail_without_vendor_message_or_status_mapping() -> None:
     ],
 )
 def test_file_report_readiness_from_parsed_xml(section: str, ready: bool) -> None:
-    response = httpx.Response(200, text=f"<wildfire>{section}</wildfire>")
+    response = httpx2.Response(200, text=f"<wildfire>{section}</wildfire>")
     payload = parse_wildfire_xml(response)
     original = deepcopy(payload)
 

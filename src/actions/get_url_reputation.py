@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import httpx
+import httpx2
 from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import ActionOutput, OutputField
 from soar_sdk.exceptions import ActionFailure
@@ -19,6 +19,12 @@ from soar_sdk.logging import getLogger
 from soar_sdk.params import Param, Params
 
 from ..asset import Asset
+from ..auth import (
+    get_oauth_token_error_message,
+    get_request_auth,
+    get_verify_ssl,
+    is_oauth,
+)
 from ..utils import (
     FILE_UPLOAD_ERRORS,
     VERDICT_MESSAGES,
@@ -69,7 +75,7 @@ class UrlReputationTableOutput(UrlReputationOutput):
     )
 
 
-def _parse_verdict_response(response: httpx.Response) -> dict[str, object]:
+def _parse_verdict_response(response: httpx2.Response) -> dict[str, object]:
     verdict_info = parse_wildfire_xml(response).get("get-verdict-info")
     if not isinstance(verdict_info, dict):
         raise ActionFailure("Verdict could not be retrieved")
@@ -96,10 +102,11 @@ def get_url_reputation(
 ) -> UrlReputationTableOutput:
     """Retrieve the WildFire verdict for a URL."""
     logger.progress("Getting verdict for URL")
-    verify = asset.verify_server_cert if asset.verify_server_cert is not None else True
+    verify = get_verify_ssl(asset)
     base_url = f"{asset.base_url.rstrip('/')}/publicapi/"
     try:
-        with httpx.Client(
+        with httpx2.Client(
+            auth=get_request_auth(asset),
             base_url=base_url,
             verify=verify,
             timeout=WILDFIRE_HTTP_TIMEOUT,
@@ -107,15 +114,17 @@ def get_url_reputation(
         ) as client:
             response = client.post(
                 "get/verdict",
-                data={"apikey": asset.api_key},
+                data={} if is_oauth(asset) else {"apikey": asset.api_key},
                 files={"url": ("", params.url)},
             )
-    except httpx.HTTPError as exc:
-        raise ActionFailure(f"REST Api to server failed: {exc}") from exc
+    except httpx2.HTTPError as exc:
+        raise ActionFailure(
+            get_oauth_token_error_message(exc) or f"REST Api to server failed: {exc}"
+        ) from exc
 
     try:
         response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
+    except httpx2.HTTPStatusError as exc:
         detail = get_error_detail(response, FILE_UPLOAD_ERRORS)
         raise ActionFailure(
             "REST Api Call returned error, "
