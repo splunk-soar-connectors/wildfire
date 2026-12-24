@@ -13,13 +13,19 @@
 # limitations under the License.
 from urllib.parse import urlsplit
 
+from soar_sdk.exceptions import ActionFailure
+
 
 def validate_base_url(value: str) -> str:
     """Require an absolute HTTP(S) URL without changing the configured value."""
     if any(character.isspace() for character in value):
-        raise ValueError("base_url must be an absolute HTTP(S) URL")
+        raise ActionFailure("base_url must be an absolute HTTP(S) URL")
 
-    parsed_url = urlsplit(value)
+    try:
+        parsed_url = urlsplit(value)
+        _ = parsed_url.port
+    except ValueError as error:
+        raise ActionFailure("base_url must be an absolute HTTP(S) URL") from error
     if (
         parsed_url.scheme not in {"http", "https"}
         or not parsed_url.hostname
@@ -28,11 +34,11 @@ def validate_base_url(value: str) -> str:
         or parsed_url.query
         or parsed_url.fragment
     ):
-        raise ValueError("base_url must be an absolute HTTP(S) URL")
-
-    try:
-        _ = parsed_url.port
-    except ValueError as error:
-        raise ValueError("base_url must be an absolute HTTP(S) URL") from error
+        raise ActionFailure("base_url must be an absolute HTTP(S) URL")
 
     return value
+
+
+def validate_timeout(value: int) -> None:
+    if value <= 0:
+        raise ActionFailure("Detonate timeout must be a positive integer")

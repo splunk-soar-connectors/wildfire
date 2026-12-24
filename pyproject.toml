@@ -33,7 +33,6 @@ dev = [
 url = "https://pypi.python.org/simple"
 
 [tool.uv]
-exclude-newer = "7 days"
 environments = [
     "sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.13'",
     "sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.13'",

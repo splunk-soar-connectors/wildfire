@@ -13,8 +13,10 @@
 # limitations under the License.
 import pytest
 from pydantic import ValidationError
+from soar_sdk.exceptions import ActionFailure
 
 from src.asset import Asset
+from src.auth import get_request_auth
 
 
 @pytest.mark.parametrize(
@@ -25,6 +27,7 @@ from src.asset import Asset
         "ftp://wildfire.example.com",
         "https://",
         "https://wildfire.example.com:invalid",
+        "https://[invalid",
         "https://wild fire.example.com",
         "https://user@wildfire.example.com",
         "https://user:password@wildfire.example.com",  # pragma: allowlist secret
@@ -32,11 +35,12 @@ from src.asset import Asset
         "https://wildfire.example.com/#report",
     ],
 )
-def test_asset_rejects_invalid_base_url(base_url: str) -> None:
+def test_request_rejects_invalid_base_url(base_url: str) -> None:
+    asset = Asset(base_url=base_url, api_key="redacted")  # pragma: allowlist secret
     with pytest.raises(
-        ValidationError, match=r"base_url must be an absolute HTTP\(S\) URL"
+        ActionFailure, match=r"base_url must be an absolute HTTP\(S\) URL"
     ):
-        Asset(base_url=base_url, api_key="redacted")  # pragma: allowlist secret
+        get_request_auth(asset)
 
 
 @pytest.mark.parametrize(
@@ -52,16 +56,27 @@ def test_asset_accepts_absolute_http_base_url_without_modification(
 ) -> None:
     asset = Asset(base_url=base_url, api_key="redacted")  # pragma: allowlist secret
 
+    assert get_request_auth(asset) is None
     assert asset.base_url == base_url
 
 
-@pytest.mark.parametrize("timeout", [-7, 0, 1.5])
-def test_asset_rejects_non_positive_or_fractional_timeout(timeout: float) -> None:
+@pytest.mark.parametrize("timeout", [-7, 0])
+def test_request_rejects_non_positive_timeout(timeout: int) -> None:
+    asset = Asset(
+        base_url="https://example.invalid",
+        api_key="redacted",  # pragma: allowlist secret
+        timeout=timeout,
+    )
+    with pytest.raises(ActionFailure, match="timeout must be a positive integer"):
+        get_request_auth(asset)
+
+
+def test_asset_rejects_fractional_timeout() -> None:
     with pytest.raises(ValidationError):
         Asset(
             base_url="https://example.invalid",
             api_key="redacted",  # pragma: allowlist secret
-            timeout=timeout,
+            timeout=1.5,
         )
 
 
@@ -73,5 +88,6 @@ def test_asset_accepts_positive_integer_timeout(timeout: object) -> None:
         timeout=timeout,
     )
 
+    assert get_request_auth(asset) is None
     assert asset.timeout == 2
     assert isinstance(asset.timeout, int)

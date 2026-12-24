@@ -242,6 +242,9 @@ def test_api_key_mode_requires_key_and_rejects_unknown_authentication() -> None:
         ("missing_api_key", "'API Key' is required"),
         ("unsupported_method", "Unsupported authentication method"),
         ("oauth_over_http", "requires an HTTPS base_url"),
+        ("invalid_base_url", "base_url must be an absolute HTTP(S) URL"),
+        ("negative_timeout", "timeout must be a positive integer"),
+        ("zero_timeout", "timeout must be a positive integer"),
     ],
 )
 def test_invalid_authentication_returns_sdk_action_failure_before_network_or_vault(
@@ -267,8 +270,14 @@ def test_invalid_authentication_returns_sdk_action_failure_before_network_or_vau
         configuration["auth_method"] = API_KEY_AUTH
     elif invalid_configuration == "unsupported_method":
         configuration["auth_method"] = "unsupported"
-    else:
+    elif invalid_configuration == "oauth_over_http":
         configuration["base_url"] = "http://example.invalid"
+    elif invalid_configuration == "invalid_base_url":
+        configuration["base_url"] = "wildfire.example.com"
+    else:
+        configuration["timeout"] = (
+            -1 if invalid_configuration == "negative_timeout" else 0
+        )
 
     app = create_wildfire_connector_app()
     app.handle(

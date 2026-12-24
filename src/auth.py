@@ -20,6 +20,8 @@ import httpx2
 from soar_sdk.auth import BasicAuth, OAuthToken
 from soar_sdk.exceptions import ActionFailure
 
+from .validators import validate_base_url, validate_timeout
+
 if TYPE_CHECKING:
     from .asset import Asset
 
@@ -134,6 +136,8 @@ def is_oauth(asset: "Asset") -> bool:
 
 
 def get_request_auth(asset: "Asset") -> httpx2.Auth | None:
+    validate_timeout(asset.timeout)
+    validate_base_url(asset.base_url)
     validate_authentication(asset)
     if not is_oauth(asset):
         return None

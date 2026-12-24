@@ -11,11 +11,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from pydantic import PositiveInt, PrivateAttr, field_validator
+from pydantic import PrivateAttr
 from soar_sdk.asset import AssetField, BaseAsset
 
 from .auth import API_KEY_AUTH, OAUTH_AUTH, WildFireOAuthAuth
-from .validators import validate_base_url
 
 
 class Asset(BaseAsset):
@@ -45,13 +44,6 @@ class Asset(BaseAsset):
     tsg_id: str | None = AssetField(
         description="TSG ID (Tenant Service Group ID, required for 'OAuth2 (Strata Cloud Manager)' authentication)"
     )
-    timeout: PositiveInt = AssetField(
-        description="Detonate timeout in mins", default=10
-    )
+    timeout: int = AssetField(description="Detonate timeout in mins", default=10)
 
     _oauth_auth: WildFireOAuthAuth | None = PrivateAttr(default=None)
-
-    @field_validator("base_url")
-    @classmethod
-    def validate_base_url(cls, value: str) -> str:
-        return validate_base_url(value)
