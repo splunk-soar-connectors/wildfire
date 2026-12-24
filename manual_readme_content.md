@@ -5,7 +5,8 @@ Select the method with the **Authentication method** asset parameter:
 - **API Key (legacy):** the static WildFire API key. Palo Alto is retiring this — static keys stop
   working after **Jan 15, 2027**. Provide the **API Key** parameter.
 - **OAuth2 (Strata Cloud Manager):** token-based. Provide **Client ID**, **Client Secret**, and
-  **TSG ID**; the app fetches and refreshes a short-lived Bearer token automatically. The server
+  **TSG ID** and use an HTTPS **Base URL**; the app fetches and refreshes a short-lived Bearer token
+  automatically. The server
   certificate is always verified for OAuth2 requests, regardless of the **Verify server
   certificate** setting.
 
@@ -76,7 +77,7 @@ report' action
 The app uses HTTP/ HTTPS protocol for communicating with the Wildfire server. Below are the default
 ports used by Splunk SOAR.
 
-|         Service Name | Transport Protocol | Port |
+|        Service Name | Transport Protocol | Port |
 |----------------------|--------------------|------|
-|         http | tcp | 80 |
-|         https | tcp | 443 |
+|        http | tcp | 80 |
+|        https | tcp | 443 |
