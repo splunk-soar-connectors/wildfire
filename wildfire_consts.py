@@ -63,7 +63,9 @@ WILDFIRE_ERR_MISSING_OAUTH_CREDS = (
 )
 WILDFIRE_ERR_TOKEN_FETCH = "Failed to obtain OAuth2 access token from Strata Cloud Manager"
 WILDFIRE_ERR_TOKEN_MISSING = "OAuth2 token response did not contain an 'access_token'"
-WILDFIRE_ERR_TOKEN_TIMEOUT = "Timed out connecting to the OAuth2 token endpoint at Strata Cloud Manager"
+WILDFIRE_ERR_TOKEN_TIMEOUT = (
+    "Timed out connecting to the OAuth2 token endpoint at Strata Cloud Manager"
+)
 WILDFIRE_ERR_NONREPLAYABLE_UPLOAD = (
     "Authentication expired (401) during a file upload and the file stream is not seekable, so the "
     "request cannot be safely resent. Please re-run the action."
@@ -72,9 +74,7 @@ WILDFIRE_ERR_NONREPLAYABLE_UPLOAD = (
 WILDFIRE_TEST_PDF_FILE = "wildfire_test_connectivity.pdf"
 WILDFIRE_SLEEP_SECS = 10
 WILDFIRE_MESSAGE_REPORT_PENDING = "Report Pending"
-WILDFIRE_MESSAGE_MAX_POLLS_REACHED = (
-    "Reached max polling attempts. Please use the MD5 or Sha256 of the file as a parameter to <b>get report</b> to query the report status."
-)
+WILDFIRE_MESSAGE_MAX_POLLS_REACHED = "Reached max polling attempts. Please use the MD5 or Sha256 of the file as a parameter to <b>get report</b> to query the report status."
 
 WILDFIRE_TIMEOUT = "'timeout' action parameter"
 

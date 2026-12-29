@@ -152,7 +152,9 @@ class WildfireConnector(BaseConnector):
         config = self.get_config()
 
         ret_val, self.timeout = self._validate_integer(
-            self, config.get(WILDFIRE_JSON_POLL_TIMEOUT_MINS, WILDFIRE_MAX_TIMEOUT_DEF), WILDFIRE_TIMEOUT
+            self,
+            config.get(WILDFIRE_JSON_POLL_TIMEOUT_MINS, WILDFIRE_MAX_TIMEOUT_DEF),
+            WILDFIRE_TIMEOUT,
         )
         if phantom.is_fail(ret_val):
             return self.get_status()
@@ -170,7 +172,11 @@ class WildfireConnector(BaseConnector):
         self._auth_method = config.get(WILDFIRE_JSON_AUTH_METHOD, WILDFIRE_AUTH_API_KEY)
 
         if self._auth_method == WILDFIRE_AUTH_OAUTH:
-            if not (config.get(WILDFIRE_JSON_CLIENT_ID) and config.get(WILDFIRE_JSON_CLIENT_SECRET) and config.get(WILDFIRE_JSON_TSG_ID)):
+            if not (
+                config.get(WILDFIRE_JSON_CLIENT_ID)
+                and config.get(WILDFIRE_JSON_CLIENT_SECRET)
+                and config.get(WILDFIRE_JSON_TSG_ID)
+            ):
                 return self.set_status(phantom.APP_ERROR, WILDFIRE_ERR_MISSING_OAUTH_CREDS)
         else:
             if not config.get(WILDFIRE_JSON_API_KEY):
@@ -196,16 +202,24 @@ class WildfireConnector(BaseConnector):
         if parameter is not None:
             try:
                 if not float(parameter).is_integer():
-                    return action_result.set_status(phantom.APP_ERROR, WILDFIRE_INVALID_INT.format(param=key)), None
+                    return action_result.set_status(
+                        phantom.APP_ERROR, WILDFIRE_INVALID_INT.format(param=key)
+                    ), None
 
                 parameter = int(parameter)
             except:
-                return action_result.set_status(phantom.APP_ERROR, WILDFIRE_INVALID_INT.format(param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, WILDFIRE_INVALID_INT.format(param=key)
+                ), None
 
             if parameter < 0:
-                return action_result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_NEGATIVE_INT_PARAM.format(param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, WILDFIRE_ERR_NEGATIVE_INT_PARAM.format(param=key)
+                ), None
             if not allow_zero and parameter == 0:
-                return action_result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_INVALID_PARAM.format(param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, WILDFIRE_ERR_INVALID_PARAM.format(param=key)
+                ), None
 
         return phantom.APP_SUCCESS, parameter
 
@@ -214,7 +228,9 @@ class WildfireConnector(BaseConnector):
         :param e: Exception object
         :return: error message
         """
-        error_message = "Unknown error occurred. Please check the asset configuration and|or action parameters."
+        error_message = (
+            "Unknown error occurred. Please check the asset configuration and|or action parameters."
+        )
         error_code = "Error code unavailable"
         try:
             if e.args:
@@ -252,11 +268,15 @@ class WildfireConnector(BaseConnector):
         for report in reports:
             report["network"] = self._normalize_children_into_list(report.get("network", {}))
             report["timeline"] = self._normalize_children_into_list(report.get("timeline", {}))
-            report["process"] = self._normalize_children_into_list(report.get("process_created", {}))
+            report["process"] = self._normalize_children_into_list(
+                report.get("process_created", {})
+            )
             # self._normalize_into_list(report, 'process_list')
             self._normalize_into_list(report, "process_tree")
             report["summary"] = self._normalize_children_into_list(report.get("summary", {}))
-            report["process_list"] = self._normalize_children_into_list(report.get("process_list", {}))
+            report["process_list"] = self._normalize_children_into_list(
+                report.get("process_list", {})
+            )
 
             try:
                 processes = report["process_list"]["process"]
@@ -265,7 +285,9 @@ class WildfireConnector(BaseConnector):
 
             for process in processes:
                 process["service"] = self._normalize_children_into_list(process.get("service", {}))
-                process["registry"] = self._normalize_children_into_list(process.get("registry", {}))
+                process["registry"] = self._normalize_children_into_list(
+                    process.get("registry", {})
+                )
                 process["file"] = self._normalize_children_into_list(process.get("file", {}))
                 process["mutex"] = self._normalize_children_into_list(process.get("mutex", {}))
 
@@ -279,7 +301,12 @@ class WildfireConnector(BaseConnector):
             if sum_entries:
                 for i, entry in enumerate(sum_entries):
                     if not isinstance(entry, dict):
-                        sum_entries[i] = {"#text": entry, "@details": "N/A", "@score": "N/A", "@id": "N/A"}
+                        sum_entries[i] = {
+                            "#text": entry,
+                            "@details": "N/A",
+                            "@score": "N/A",
+                            "@id": "N/A",
+                        }
 
             report["registry"] = self._normalize_children_into_list(report.get("registry", {}))
             report["file"] = self._normalize_children_into_list(report.get("file", {}))
@@ -317,18 +344,29 @@ class WildfireConnector(BaseConnector):
                 detail = "Cannot parse error details"
 
         if detail:
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_REST_API.format(status_code=status_code, detail=detail))
+            return result.set_status(
+                phantom.APP_ERROR,
+                WILDFIRE_ERR_REST_API.format(status_code=status_code, detail=detail),
+            )
 
         if not error_desc:
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_REST_API.format(status_code=status_code, detail="N/A"))
+            return result.set_status(
+                phantom.APP_ERROR,
+                WILDFIRE_ERR_REST_API.format(status_code=status_code, detail="N/A"),
+            )
 
         detail = error_desc.get(str(status_code), None)
 
         if not detail:
             # no detail
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_REST_API.format(status_code=status_code, detail="N/A"))
+            return result.set_status(
+                phantom.APP_ERROR,
+                WILDFIRE_ERR_REST_API.format(status_code=status_code, detail="N/A"),
+            )
 
-        return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_REST_API.format(status_code=status_code, detail=detail))
+        return result.set_status(
+            phantom.APP_ERROR, WILDFIRE_ERR_REST_API.format(status_code=status_code, detail=detail)
+        )
 
     def _get_oauth_token(self, result, force_refresh=False):
         """Fetch (or reuse a cached) OAuth2 access token from Strata Cloud Manager.
@@ -364,19 +402,28 @@ class WildfireConnector(BaseConnector):
             )
         except requests.exceptions.Timeout as e:
             error_message = self._get_error_message_from_exception(e)
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_TIMEOUT, error_message), None
+            return result.set_status(
+                phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_TIMEOUT, error_message
+            ), None
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_FETCH, error_message), None
+            return result.set_status(
+                phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_FETCH, error_message
+            ), None
 
         if r.status_code != requests.codes.ok:  # pylint: disable=E1101
-            return result.set_status(phantom.APP_ERROR, f"{WILDFIRE_ERR_TOKEN_FETCH}. Status code: {r.status_code}. Detail: {r.text}"), None
+            return result.set_status(
+                phantom.APP_ERROR,
+                f"{WILDFIRE_ERR_TOKEN_FETCH}. Status code: {r.status_code}. Detail: {r.text}",
+            ), None
 
         try:
             token_data = r.json()
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_FETCH, error_message), None
+            return result.set_status(
+                phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_FETCH, error_message
+            ), None
 
         access_token = token_data.get("access_token")
         if not access_token:
@@ -390,7 +437,10 @@ class WildfireConnector(BaseConnector):
         self._access_token = access_token
         # Refresh a little before expiry, keep a small floor so a tiny TTL doesn't force a fetch per
         # request, but never cache longer than the server-reported lifetime.
-        cache_ttl = min(expires_in, max(WILDFIRE_OAUTH_MIN_TTL_SECS, expires_in - WILDFIRE_OAUTH_REFRESH_SKEW_SECS))
+        cache_ttl = min(
+            expires_in,
+            max(WILDFIRE_OAUTH_MIN_TTL_SECS, expires_in - WILDFIRE_OAUTH_REFRESH_SKEW_SECS),
+        )
         self._token_expiry = now + cache_ttl
 
         return phantom.APP_SUCCESS, access_token
@@ -415,7 +465,16 @@ class WildfireConnector(BaseConnector):
         return True
 
     def _make_rest_call(
-        self, endpoint, result, error_desc, method="get", params={}, data=None, files=None, parse_response=True, additional_succ_codes={}
+        self,
+        endpoint,
+        result,
+        error_desc,
+        method="get",
+        params={},
+        data=None,
+        files=None,
+        parse_response=True,
+        additional_succ_codes={},
     ):
         url = f"{self._base_url}{endpoint}"
 
@@ -427,7 +486,9 @@ class WildfireConnector(BaseConnector):
         request_func = getattr(self._req_sess, method)
 
         if not request_func:
-            return result.set_status(phantom.APP_ERROR, f"Invalid method call: {method} for requests module"), None
+            return result.set_status(
+                phantom.APP_ERROR, f"Invalid method call: {method} for requests module"
+            ), None
 
         headers = {}
         if self._auth_method == WILDFIRE_AUTH_OAUTH:
@@ -454,7 +515,9 @@ class WildfireConnector(BaseConnector):
             )
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return result.set_status(phantom.APP_ERROR, "REST Api to server failed", error_message), None
+            return result.set_status(
+                phantom.APP_ERROR, "REST Api to server failed", error_message
+            ), None
 
         # In OAuth mode a 401 may mean the cached token was invalidated server-side; refresh once and retry.
         if self._auth_method == WILDFIRE_AUTH_OAUTH and r.status_code == 401:
@@ -479,7 +542,9 @@ class WildfireConnector(BaseConnector):
                 )
             except requests.exceptions.RequestException as e:
                 error_message = self._get_error_message_from_exception(e)
-                return result.set_status(phantom.APP_ERROR, "REST Api to server failed", error_message), None
+                return result.set_status(
+                    phantom.APP_ERROR, "REST Api to server failed", error_message
+                ), None
 
         # It's ok if r.text is None, dump that
         if hasattr(result, "add_debug_data"):
@@ -504,10 +569,14 @@ class WildfireConnector(BaseConnector):
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
             self.save_progress(WILDFIRE_ERR_UNABLE_TO_PARSE_REPLY)
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_UNABLE_TO_PARSE_REPLY, error_message), None
+            return result.set_status(
+                phantom.APP_ERROR, WILDFIRE_ERR_UNABLE_TO_PARSE_REPLY, error_message
+            ), None
 
         if "wildfire" not in response_dict:
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_REPLY_FORMAT_KEY_MISSING.format(key="wildfire"))
+            return result.set_status(
+                phantom.APP_ERROR, WILDFIRE_ERR_REPLY_FORMAT_KEY_MISSING.format(key="wildfire")
+            )
 
         response_dict = json.loads(json.dumps(response_dict))
 
@@ -521,26 +590,37 @@ class WildfireConnector(BaseConnector):
             filename = vault_id
 
         try:
-            _success, _message, vault_info = ph_rules.vault_info(vault_id=vault_id, container_id=self.get_container_id(), trace=False)
+            _success, _message, vault_info = ph_rules.vault_info(
+                vault_id=vault_id, container_id=self.get_container_id(), trace=False
+            )
             vault_info = next(iter(vault_info))
         except IndexError:
-            return action_result.set_status(phantom.APP_ERROR, "Vault file could not be found with supplied Vault ID"), None
+            return action_result.set_status(
+                phantom.APP_ERROR, "Vault file could not be found with supplied Vault ID"
+            ), None
         except Exception:
             return action_result.set_status(phantom.APP_ERROR, "Vault ID not valid"), None
 
         if not vault_info:
             return action_result.set_status(
-                phantom.APP_ERROR, "Error while fetching the vault information of the vault id: '{}'".format(param.get("vault_id"))
+                phantom.APP_ERROR,
+                "Error while fetching the vault information of the vault id: '{}'".format(
+                    param.get("vault_id")
+                ),
             )
 
         vault_path = vault_info.get("path", None)
         if vault_path is None:
-            return action_result.set_status(phantom.APP_ERROR, "Could not find a path associated with the provided vault ID")
+            return action_result.set_status(
+                phantom.APP_ERROR, "Could not find a path associated with the provided vault ID"
+            )
         try:
             payload = open(vault_path, "rb")
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, f"Unable to open vault file: {error_message}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Unable to open vault file: {error_message}"
+            )
 
         files = {"file": (filename, payload)}
 
@@ -557,7 +637,9 @@ class WildfireConnector(BaseConnector):
             payload = open(filepath, "rb")
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            self.set_status(phantom.APP_ERROR, f'Test pdf file not found at "{filepath}"', error_message)
+            self.set_status(
+                phantom.APP_ERROR, f'Test pdf file not found at "{filepath}"', error_message
+            )
             self.append_to_message("Test Connectivity failed")
             return self.get_status()
 
@@ -565,7 +647,9 @@ class WildfireConnector(BaseConnector):
 
         files = {"file": (filename, payload)}
 
-        ret_val, _response = self._make_rest_call("/submit/file", self, self.FILE_UPLOAD_ERROR_DESC, method="post", files=files)
+        ret_val, _response = self._make_rest_call(
+            "/submit/file", self, self.FILE_UPLOAD_ERROR_DESC, method="post", files=files
+        )
 
         if phantom.is_fail(ret_val):
             self.append_to_message("Test Connectivity Failed")
@@ -608,7 +692,9 @@ class WildfireConnector(BaseConnector):
 
         data = {"format": "xml", "hash": task_id}
 
-        ret_val, response = self._make_rest_call("/get/report", action_result, self.GET_REPORT_ERROR_DESC, method="post", data=data)
+        ret_val, response = self._make_rest_call(
+            "/get/report", action_result, self.GET_REPORT_ERROR_DESC, method="post", data=data
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status(), None
@@ -623,7 +709,9 @@ class WildfireConnector(BaseConnector):
 
     def _poll_task_status(self, action_result, task_id=None, url=None):
         if not (task_id or url):
-            return action_result.set_status(phantom.APP_ERROR, "Please provide 'task_id' or 'url'"), None
+            return action_result.set_status(
+                phantom.APP_ERROR, "Please provide 'task_id' or 'url'"
+            ), None
 
         polling_attempt = 0
 
@@ -662,7 +750,9 @@ class WildfireConnector(BaseConnector):
                         response = response.json()
                     except Exception as e:
                         error_message = self._get_error_message_from_exception(e)
-                        return action_result.set_status(phantom.APP_ERROR, "Unable to parse response as JSON", error_message), None
+                        return action_result.set_status(
+                            phantom.APP_ERROR, "Unable to parse response as JSON", error_message
+                        ), None
 
                     result = response.get("result", None)
                     if result:
@@ -730,7 +820,9 @@ class WildfireConnector(BaseConnector):
             os.makedirs(local_dir)
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, "Unable to create temporary folder '/vault/tmp'.", error_message)
+            return action_result.set_status(
+                phantom.APP_ERROR, "Unable to create temporary folder '/vault/tmp'.", error_message
+            )
 
         file_path = os.path.join(local_dir, uuid.uuid4().hex)
 
@@ -740,7 +832,9 @@ class WildfireConnector(BaseConnector):
                 f.write(response.content)
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, f"Unable to open file: {error_message}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Unable to open file: {error_message}"
+            )
 
         contains = []
         file_ext = ""
@@ -756,7 +850,10 @@ class WildfireConnector(BaseConnector):
         # move the file to the vault
         try:
             success, message, vault_id = ph_rules.vault_add(
-                self.get_container_id(), file_path, file_name=file_name, metadata={"contains": contains}
+                self.get_container_id(),
+                file_path,
+                file_name=file_name,
+                metadata={"contains": contains},
             )
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
@@ -812,7 +909,12 @@ class WildfireConnector(BaseConnector):
         data = {"hash": sample_hash, "format": "pdf"}
 
         ret_val, response = self._make_rest_call(
-            "/get/report", action_result, self.GET_REPORT_ERROR_DESC, method="post", data=data, parse_response=False
+            "/get/report",
+            action_result,
+            self.GET_REPORT_ERROR_DESC,
+            method="post",
+            data=data,
+            parse_response=False,
         )
 
         if phantom.is_fail(ret_val):
@@ -861,7 +963,12 @@ class WildfireConnector(BaseConnector):
                 platform_id = 60 if platform_id == 2 else 61
                 rest_data.update({"platform": platform_id})
                 ret_val, response = self._make_rest_call(
-                    "/get/pcap", action_result, self.GET_PCAP_ERROR_DESC, method="post", data=rest_data, parse_response=False
+                    "/get/pcap",
+                    action_result,
+                    self.GET_PCAP_ERROR_DESC,
+                    method="post",
+                    data=rest_data,
+                    parse_response=False,
                 )
 
                 if phantom.is_fail(ret_val):
@@ -869,7 +976,12 @@ class WildfireConnector(BaseConnector):
                         platform_id = 20
                         rest_data.update({"platform": platform_id})
                         ret_val, response = self._make_rest_call(
-                            "/get/pcap", action_result, self.GET_PCAP_ERROR_DESC, method="post", data=rest_data, parse_response=False
+                            "/get/pcap",
+                            action_result,
+                            self.GET_PCAP_ERROR_DESC,
+                            method="post",
+                            data=rest_data,
+                            parse_response=False,
                         )
 
                         if phantom.is_fail(ret_val):
@@ -887,18 +999,28 @@ class WildfireConnector(BaseConnector):
 
     def _get_verdict(self, action_result, task_id=None, url=None):
         if not (task_id or url):
-            return action_result.set_status(phantom.APP_ERROR, "Please provide 'task_id' or 'url'"), None
+            return action_result.set_status(
+                phantom.APP_ERROR, "Please provide 'task_id' or 'url'"
+            ), None
 
         self.save_progress(f"Getting verdict for: {task_id if task_id else url}")
 
         # make rest call to get verdict whether URL is in wildfire db
         if not task_id:
             ret_val, response = self._make_rest_call(
-                "/get/verdict", action_result, self.FILE_UPLOAD_ERROR_DESC, method="post", files={"url": ("", url)}
+                "/get/verdict",
+                action_result,
+                self.FILE_UPLOAD_ERROR_DESC,
+                method="post",
+                files={"url": ("", url)},
             )
         else:
             ret_val, response = self._make_rest_call(
-                "/get/verdict", action_result, self.FILE_UPLOAD_ERROR_DESC, method="post", files={"hash": ("", task_id)}
+                "/get/verdict",
+                action_result,
+                self.FILE_UPLOAD_ERROR_DESC,
+                method="post",
+                files={"hash": ("", task_id)},
             )
 
         if phantom.is_fail(ret_val):
@@ -911,9 +1033,15 @@ class WildfireConnector(BaseConnector):
                 verdict_sha256 = response["get-verdict-info"]["sha256"]
                 verdict_md5 = response["get-verdict-info"]["md5"]
             except Exception:
-                return action_result.set_status(phantom.APP_ERROR, "Verdict could not be retrieved"), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, "Verdict could not be retrieved"
+                ), None
 
-            verdict_data = {"verdict_code": verdict_code, "verdict_sha256": verdict_sha256, "verdict_md5": verdict_md5}
+            verdict_data = {
+                "verdict_code": verdict_code,
+                "verdict_sha256": verdict_sha256,
+                "verdict_md5": verdict_md5,
+            }
         else:
             try:
                 verdict_code = int(response["get-verdict-info"]["verdict"])
@@ -921,7 +1049,9 @@ class WildfireConnector(BaseConnector):
                 verdict_url = response["get-verdict-info"]["url"]
                 verdict_valid = response["get-verdict-info"]["valid"]
             except:
-                return action_result.set_status(phantom.APP_ERROR, "Verdict could not be retrieved"), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, "Verdict could not be retrieved"
+                ), None
 
             verdict_data = {
                 "verdict_code": verdict_code,
@@ -974,7 +1104,9 @@ class WildfireConnector(BaseConnector):
             files = {"url": ("", url)}
             r_path = "upload-file-info"
             # make rest call to get sha256 and md5
-            ret_val, response = self._make_rest_call(endpoint, action_result, self.FILE_UPLOAD_ERROR_DESC, method="post", files=files)
+            ret_val, response = self._make_rest_call(
+                endpoint, action_result, self.FILE_UPLOAD_ERROR_DESC, method="post", files=files
+            )
 
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
@@ -983,7 +1115,9 @@ class WildfireConnector(BaseConnector):
             try:
                 task_id = response[r_path]["sha256"]
             except Exception:
-                return action_result.set_status(phantom.APP_ERROR, "Task id not part of response, can't continue")
+                return action_result.set_status(
+                    phantom.APP_ERROR, "Task id not part of response, can't continue"
+                )
 
             # time to reflect on server in case of new file for wildfire database
             time.sleep(1)
@@ -1053,26 +1187,38 @@ class WildfireConnector(BaseConnector):
         metadata = None
 
         try:
-            _success, message, vault_meta_info = ph_rules.vault_info(container_id=self.get_container_id(), vault_id=vault_id, trace=False)
+            _success, message, vault_meta_info = ph_rules.vault_info(
+                container_id=self.get_container_id(), vault_id=vault_id, trace=False
+            )
             if not vault_meta_info:
-                self.debug_print(f"Error while fetching meta information for vault ID: {vault_id}, message: {message}")
-                return action_result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_FILE_NOT_FOUND_IN_VAULT), None
+                self.debug_print(
+                    f"Error while fetching meta information for vault ID: {vault_id}, message: {message}"
+                )
+                return action_result.set_status(
+                    phantom.APP_ERROR, WILDFIRE_ERR_FILE_NOT_FOUND_IN_VAULT
+                ), None
 
             if not isinstance(vault_meta_info, list):
                 vault_meta_info = list(vault_meta_info)
             metadata = vault_meta_info[0]["metadata"]
 
         except Exception:
-            return action_result.set_status(phantom.APP_ERROR, "Could not get file path for vault item"), None
+            return action_result.set_status(
+                phantom.APP_ERROR, "Could not get file path for vault item"
+            ), None
 
         if not metadata:
-            return action_result.set_status(phantom.APP_ERROR, "Unable to get meta info of vault file"), None
+            return action_result.set_status(
+                phantom.APP_ERROR, "Unable to get meta info of vault file"
+            ), None
 
         try:
             sha256 = metadata["sha256"]
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, "Unable to get meta info of vault file", error_message), None
+            return action_result.set_status(
+                phantom.APP_ERROR, "Unable to get meta info of vault file", error_message
+            ), None
 
         return phantom.APP_SUCCESS, sha256
 
@@ -1100,7 +1246,13 @@ class WildfireConnector(BaseConnector):
             # Was not detonated before
             self.save_progress("Uploading the file")
 
-            ret_val, response = self._make_rest_call("/submit/file", action_result, self.FILE_UPLOAD_ERROR_DESC, method="post", files=files)
+            ret_val, response = self._make_rest_call(
+                "/submit/file",
+                action_result,
+                self.FILE_UPLOAD_ERROR_DESC,
+                method="post",
+                files=files,
+            )
 
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
@@ -1185,7 +1337,9 @@ def main():
     argparser.add_argument("input_test_json", help="Input Test JSON file")
     argparser.add_argument("-u", "--username", help="username", required=False)
     argparser.add_argument("-p", "--password", help="password", required=False)
-    argparser.add_argument("-v", "--verify", action="store_true", help="verify", required=False, default=False)
+    argparser.add_argument(
+        "-v", "--verify", action="store_true", help="verify", required=False, default=False
+    )
 
     args = argparser.parse_args()
     session_id = None
@@ -1205,7 +1359,8 @@ def main():
             login_url = WildfireConnector._get_phantom_base_url() + "/login"
 
             print("Accessing the Login page")
-            r = requests.get(login_url, verify=verify)  # nosemgrep: python.requests.best-practice.use-timeout.use-timeout
+            # nosemgrep: python.requests.best-practice.use-timeout.use-timeout
+            r = requests.get(login_url, verify=verify)
             csrftoken = r.cookies["csrftoken"]
 
             data = dict()
