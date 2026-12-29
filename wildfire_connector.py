@@ -35,7 +35,7 @@ from bs4 import BeautifulSoup
 from phantom.app import ActionResult, BaseConnector
 from phantom.vault import Vault
 
-from wildfire_consts import *
+import wildfire_consts as consts
 
 
 class WildfireConnector(BaseConnector):
@@ -153,14 +153,14 @@ class WildfireConnector(BaseConnector):
 
         ret_val, self.timeout = self._validate_integer(
             self,
-            config.get(WILDFIRE_JSON_POLL_TIMEOUT_MINS, WILDFIRE_MAX_TIMEOUT_DEF),
-            WILDFIRE_TIMEOUT,
+            config.get(consts.WILDFIRE_JSON_POLL_TIMEOUT_MINS, consts.WILDFIRE_MAX_TIMEOUT_DEF),
+            consts.WILDFIRE_TIMEOUT,
         )
         if phantom.is_fail(ret_val):
             return self.get_status()
 
         # Base URL
-        self._base_url = config[WILDFIRE_JSON_BASE_URL]
+        self._base_url = config[consts.WILDFIRE_JSON_BASE_URL]
         if self._base_url.endswith("/"):
             self._base_url = self._base_url[:-1]
 
@@ -169,18 +169,20 @@ class WildfireConnector(BaseConnector):
         self._base_url += "/publicapi"
 
         # Determine and validate the authentication method
-        self._auth_method = config.get(WILDFIRE_JSON_AUTH_METHOD, WILDFIRE_AUTH_API_KEY)
+        self._auth_method = config.get(
+            consts.WILDFIRE_JSON_AUTH_METHOD, consts.WILDFIRE_AUTH_API_KEY
+        )
 
-        if self._auth_method == WILDFIRE_AUTH_OAUTH:
+        if self._auth_method == consts.WILDFIRE_AUTH_OAUTH:
             if not (
-                config.get(WILDFIRE_JSON_CLIENT_ID)
-                and config.get(WILDFIRE_JSON_CLIENT_SECRET)
-                and config.get(WILDFIRE_JSON_TSG_ID)
+                config.get(consts.WILDFIRE_JSON_CLIENT_ID)
+                and config.get(consts.WILDFIRE_JSON_CLIENT_SECRET)
+                and config.get(consts.WILDFIRE_JSON_TSG_ID)
             ):
-                return self.set_status(phantom.APP_ERROR, WILDFIRE_ERR_MISSING_OAUTH_CREDS)
+                return self.set_status(phantom.APP_ERROR, consts.WILDFIRE_ERR_MISSING_OAUTH_CREDS)
         else:
-            if not config.get(WILDFIRE_JSON_API_KEY):
-                return self.set_status(phantom.APP_ERROR, WILDFIRE_ERR_MISSING_API_KEY)
+            if not config.get(consts.WILDFIRE_JSON_API_KEY):
+                return self.set_status(phantom.APP_ERROR, consts.WILDFIRE_ERR_MISSING_API_KEY)
 
         self._proxy = {}
         env_vars = config.get("_reserved_environment_variables", {})
@@ -203,22 +205,22 @@ class WildfireConnector(BaseConnector):
             try:
                 if not float(parameter).is_integer():
                     return action_result.set_status(
-                        phantom.APP_ERROR, WILDFIRE_INVALID_INT.format(param=key)
+                        phantom.APP_ERROR, consts.WILDFIRE_INVALID_INT.format(param=key)
                     ), None
 
                 parameter = int(parameter)
             except:
                 return action_result.set_status(
-                    phantom.APP_ERROR, WILDFIRE_INVALID_INT.format(param=key)
+                    phantom.APP_ERROR, consts.WILDFIRE_INVALID_INT.format(param=key)
                 ), None
 
             if parameter < 0:
                 return action_result.set_status(
-                    phantom.APP_ERROR, WILDFIRE_ERR_NEGATIVE_INT_PARAM.format(param=key)
+                    phantom.APP_ERROR, consts.WILDFIRE_ERR_NEGATIVE_INT_PARAM.format(param=key)
                 ), None
             if not allow_zero and parameter == 0:
                 return action_result.set_status(
-                    phantom.APP_ERROR, WILDFIRE_ERR_INVALID_PARAM.format(param=key)
+                    phantom.APP_ERROR, consts.WILDFIRE_ERR_INVALID_PARAM.format(param=key)
                 ), None
 
         return phantom.APP_SUCCESS, parameter
@@ -346,13 +348,13 @@ class WildfireConnector(BaseConnector):
         if detail:
             return result.set_status(
                 phantom.APP_ERROR,
-                WILDFIRE_ERR_REST_API.format(status_code=status_code, detail=detail),
+                consts.WILDFIRE_ERR_REST_API.format(status_code=status_code, detail=detail),
             )
 
         if not error_desc:
             return result.set_status(
                 phantom.APP_ERROR,
-                WILDFIRE_ERR_REST_API.format(status_code=status_code, detail="N/A"),
+                consts.WILDFIRE_ERR_REST_API.format(status_code=status_code, detail="N/A"),
             )
 
         detail = error_desc.get(str(status_code), None)
@@ -361,11 +363,12 @@ class WildfireConnector(BaseConnector):
             # no detail
             return result.set_status(
                 phantom.APP_ERROR,
-                WILDFIRE_ERR_REST_API.format(status_code=status_code, detail="N/A"),
+                consts.WILDFIRE_ERR_REST_API.format(status_code=status_code, detail="N/A"),
             )
 
         return result.set_status(
-            phantom.APP_ERROR, WILDFIRE_ERR_REST_API.format(status_code=status_code, detail=detail)
+            phantom.APP_ERROR,
+            consts.WILDFIRE_ERR_REST_API.format(status_code=status_code, detail=detail),
         )
 
     def _get_oauth_token(self, result, force_refresh=False):
@@ -380,41 +383,41 @@ class WildfireConnector(BaseConnector):
             return phantom.APP_SUCCESS, self._access_token
 
         config = self.get_config()
-        client_id = config[WILDFIRE_JSON_CLIENT_ID]
-        client_secret = config[WILDFIRE_JSON_CLIENT_SECRET]
-        tsg_id = config[WILDFIRE_JSON_TSG_ID]
+        client_id = config[consts.WILDFIRE_JSON_CLIENT_ID]
+        client_secret = config[consts.WILDFIRE_JSON_CLIENT_SECRET]
+        tsg_id = config[consts.WILDFIRE_JSON_TSG_ID]
 
         body = {
-            "grant_type": WILDFIRE_OAUTH_GRANT_TYPE,
-            "scope": WILDFIRE_OAUTH_SCOPE_FORMAT.format(tsg_id=tsg_id),
+            "grant_type": consts.WILDFIRE_OAUTH_GRANT_TYPE,
+            "scope": consts.WILDFIRE_OAUTH_SCOPE_FORMAT.format(tsg_id=tsg_id),
         }
 
         self.save_progress("Requesting OAuth2 access token from Strata Cloud Manager")
 
         try:
             r = self._req_sess.post(
-                WILDFIRE_OAUTH_TOKEN_URL,
+                consts.WILDFIRE_OAUTH_TOKEN_URL,
                 data=body,
                 auth=(client_id, client_secret),
                 verify=True,  # The client secret is sent here, so the certificate is always verified.
                 proxies=self._proxy,
-                timeout=WILDFIRE_DEFAULT_TIMEOUT_SECS,
+                timeout=consts.WILDFIRE_DEFAULT_TIMEOUT_SECS,
             )
         except requests.exceptions.Timeout as e:
             error_message = self._get_error_message_from_exception(e)
             return result.set_status(
-                phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_TIMEOUT, error_message
+                phantom.APP_ERROR, consts.WILDFIRE_ERR_TOKEN_TIMEOUT, error_message
             ), None
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
             return result.set_status(
-                phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_FETCH, error_message
+                phantom.APP_ERROR, consts.WILDFIRE_ERR_TOKEN_FETCH, error_message
             ), None
 
         if r.status_code != requests.codes.ok:  # pylint: disable=E1101
             return result.set_status(
                 phantom.APP_ERROR,
-                f"{WILDFIRE_ERR_TOKEN_FETCH}. Status code: {r.status_code}. Detail: {r.text}",
+                f"{consts.WILDFIRE_ERR_TOKEN_FETCH}. Status code: {r.status_code}. Detail: {r.text}",
             ), None
 
         try:
@@ -422,24 +425,27 @@ class WildfireConnector(BaseConnector):
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
             return result.set_status(
-                phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_FETCH, error_message
+                phantom.APP_ERROR, consts.WILDFIRE_ERR_TOKEN_FETCH, error_message
             ), None
 
         access_token = token_data.get("access_token")
         if not access_token:
-            return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_TOKEN_MISSING), None
+            return result.set_status(phantom.APP_ERROR, consts.WILDFIRE_ERR_TOKEN_MISSING), None
 
         try:
-            expires_in = int(token_data.get("expires_in", WILDFIRE_OAUTH_DEFAULT_TTL_SECS))
+            expires_in = int(token_data.get("expires_in", consts.WILDFIRE_OAUTH_DEFAULT_TTL_SECS))
         except (TypeError, ValueError):
-            expires_in = WILDFIRE_OAUTH_DEFAULT_TTL_SECS
+            expires_in = consts.WILDFIRE_OAUTH_DEFAULT_TTL_SECS
 
         self._access_token = access_token
         # Refresh a little before expiry, keep a small floor so a tiny TTL doesn't force a fetch per
         # request, but never cache longer than the server-reported lifetime.
         cache_ttl = min(
             expires_in,
-            max(WILDFIRE_OAUTH_MIN_TTL_SECS, expires_in - WILDFIRE_OAUTH_REFRESH_SKEW_SECS),
+            max(
+                consts.WILDFIRE_OAUTH_MIN_TTL_SECS,
+                expires_in - consts.WILDFIRE_OAUTH_REFRESH_SKEW_SECS,
+            ),
         )
         self._token_expiry = now + cache_ttl
 
@@ -491,7 +497,7 @@ class WildfireConnector(BaseConnector):
             ), None
 
         headers = {}
-        if self._auth_method == WILDFIRE_AUTH_OAUTH:
+        if self._auth_method == consts.WILDFIRE_AUTH_OAUTH:
             # Bearer tokens are only sent to servers whose certificate is verified, regardless of the asset setting.
             verify_cert = True
             ret_val, token = self._get_oauth_token(result)
@@ -500,7 +506,7 @@ class WildfireConnector(BaseConnector):
             headers["Authorization"] = f"Bearer {token}"
         else:
             verify_cert = config[phantom.APP_JSON_VERIFY]
-            data.update({"apikey": config[WILDFIRE_JSON_API_KEY]})
+            data.update({"apikey": config[consts.WILDFIRE_JSON_API_KEY]})
 
         try:
             r = request_func(
@@ -511,7 +517,7 @@ class WildfireConnector(BaseConnector):
                 files=files,
                 verify=verify_cert,
                 proxies=self._proxy,
-                timeout=WILDFIRE_DEFAULT_TIMEOUT_SECS,
+                timeout=consts.WILDFIRE_DEFAULT_TIMEOUT_SECS,
             )
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
@@ -520,11 +526,13 @@ class WildfireConnector(BaseConnector):
             ), None
 
         # In OAuth mode a 401 may mean the cached token was invalidated server-side; refresh once and retry.
-        if self._auth_method == WILDFIRE_AUTH_OAUTH and r.status_code == 401:
+        if self._auth_method == consts.WILDFIRE_AUTH_OAUTH and r.status_code == 401:
             # Rewind any upload streams so the request can be replayed. If a stream is non-seekable
             # it was already consumed by the first attempt and cannot be safely resent.
             if not self._rewind_files(files):
-                return result.set_status(phantom.APP_ERROR, WILDFIRE_ERR_NONREPLAYABLE_UPLOAD), None
+                return result.set_status(
+                    phantom.APP_ERROR, consts.WILDFIRE_ERR_NONREPLAYABLE_UPLOAD
+                ), None
             ret_val, token = self._get_oauth_token(result, force_refresh=True)
             if phantom.is_fail(ret_val):
                 return result.get_status(), None
@@ -538,7 +546,7 @@ class WildfireConnector(BaseConnector):
                     files=files,
                     verify=verify_cert,
                     proxies=self._proxy,
-                    timeout=WILDFIRE_DEFAULT_TIMEOUT_SECS,
+                    timeout=consts.WILDFIRE_DEFAULT_TIMEOUT_SECS,
                 )
             except requests.exceptions.RequestException as e:
                 error_message = self._get_error_message_from_exception(e)
@@ -568,14 +576,15 @@ class WildfireConnector(BaseConnector):
             response_dict = xmltodict.parse(xml)
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            self.save_progress(WILDFIRE_ERR_UNABLE_TO_PARSE_REPLY)
+            self.save_progress(consts.WILDFIRE_ERR_UNABLE_TO_PARSE_REPLY)
             return result.set_status(
-                phantom.APP_ERROR, WILDFIRE_ERR_UNABLE_TO_PARSE_REPLY, error_message
+                phantom.APP_ERROR, consts.WILDFIRE_ERR_UNABLE_TO_PARSE_REPLY, error_message
             ), None
 
         if "wildfire" not in response_dict:
             return result.set_status(
-                phantom.APP_ERROR, WILDFIRE_ERR_REPLY_FORMAT_KEY_MISSING.format(key="wildfire")
+                phantom.APP_ERROR,
+                consts.WILDFIRE_ERR_REPLY_FORMAT_KEY_MISSING.format(key="wildfire"),
             )
 
         response_dict = json.loads(json.dumps(response_dict))
@@ -629,7 +638,7 @@ class WildfireConnector(BaseConnector):
     def _test_connectivity(self, param):
         # get the file from the app directory
         dirpath = os.path.dirname(inspect.getfile(self.__class__))
-        filename = WILDFIRE_TEST_PDF_FILE
+        filename = consts.WILDFIRE_TEST_PDF_FILE
 
         filepath = f"{dirpath}/{filename}"
 
@@ -715,7 +724,7 @@ class WildfireConnector(BaseConnector):
 
         polling_attempt = 0
 
-        max_polling_attempts = (int(self.timeout) * 60) / WILDFIRE_SLEEP_SECS
+        max_polling_attempts = (int(self.timeout) * 60) / consts.WILDFIRE_SLEEP_SECS
 
         if task_id:
             data = {"format": "xml", "hash": task_id}
@@ -733,15 +742,15 @@ class WildfireConnector(BaseConnector):
                 self.GET_REPORT_ERROR_DESC,
                 method="post",
                 data=data,
-                additional_succ_codes={404: WILDFIRE_MESSAGE_REPORT_PENDING},
+                additional_succ_codes={404: consts.WILDFIRE_MESSAGE_REPORT_PENDING},
                 parse_response=False if url else True,
             )
 
             if phantom.is_fail(ret_val):
                 return action_result.get_status(), None
 
-            if WILDFIRE_MESSAGE_REPORT_PENDING in response:
-                time.sleep(WILDFIRE_SLEEP_SECS)
+            if consts.WILDFIRE_MESSAGE_REPORT_PENDING in response:
+                time.sleep(consts.WILDFIRE_SLEEP_SECS)
                 continue
 
             if phantom.is_success(ret_val):
@@ -766,16 +775,18 @@ class WildfireConnector(BaseConnector):
                 if response:
                     return phantom.APP_SUCCESS, response
 
-            time.sleep(WILDFIRE_SLEEP_SECS)
+            time.sleep(consts.WILDFIRE_SLEEP_SECS)
 
         self.save_progress("Reached max polling attempts.")
 
-        return action_result.set_status(phantom.APP_ERROR, WILDFIRE_MESSAGE_MAX_POLLS_REACHED), None
+        return action_result.set_status(
+            phantom.APP_ERROR, consts.WILDFIRE_MESSAGE_MAX_POLLS_REACHED
+        ), None
 
     def _get_report(self, param):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        task_id = param[WILDFIRE_JSON_TASK_ID]
+        task_id = param[consts.WILDFIRE_JSON_TASK_ID]
         response = {}
 
         ret_val, verdict_data = self._get_verdict(action_result, task_id=task_id)
@@ -881,7 +892,7 @@ class WildfireConnector(BaseConnector):
     def _get_sample(self, param):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        sample_hash = param[WILDFIRE_JSON_HASH]
+        sample_hash = param[consts.WILDFIRE_JSON_HASH]
 
         self.save_progress("Getting file from WildFire")
 
@@ -902,7 +913,7 @@ class WildfireConnector(BaseConnector):
     def _save_report(self, param):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        sample_hash = param[WILDFIRE_JSON_TASK_ID]
+        sample_hash = param[consts.WILDFIRE_JSON_TASK_ID]
 
         self.save_progress("Getting report from WildFire")
 
@@ -923,7 +934,7 @@ class WildfireConnector(BaseConnector):
         return self._save_file_to_vault(action_result, response, sample_hash)
 
     def _get_platform_id(self, param):
-        platform = param.get(WILDFIRE_JSON_PLATFORM)
+        platform = param.get(consts.WILDFIRE_JSON_PLATFORM)
 
         if not platform:
             return phantom.APP_SUCCESS, None
@@ -936,7 +947,7 @@ class WildfireConnector(BaseConnector):
     def _get_pcap(self, param):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
-        sample_hash = param[WILDFIRE_JSON_HASH]
+        sample_hash = param[consts.WILDFIRE_JSON_HASH]
         rest_data = {"hash": sample_hash}
 
         ret_val, platform_id = self._get_platform_id(param)
@@ -1195,7 +1206,7 @@ class WildfireConnector(BaseConnector):
                     f"Error while fetching meta information for vault ID: {vault_id}, message: {message}"
                 )
                 return action_result.set_status(
-                    phantom.APP_ERROR, WILDFIRE_ERR_FILE_NOT_FOUND_IN_VAULT
+                    phantom.APP_ERROR, consts.WILDFIRE_ERR_FILE_NOT_FOUND_IN_VAULT
                 ), None
 
             if not isinstance(vault_meta_info, list):
@@ -1292,7 +1303,7 @@ class WildfireConnector(BaseConnector):
         else:
             malware = "no"
 
-        action_result.update_summary({WILDFIRE_JSON_MALWARE: malware})
+        action_result.update_summary({consts.WILDFIRE_JSON_MALWARE: malware})
 
         return action_result.set_status(phantom.APP_SUCCESS)
 
