@@ -4,7 +4,7 @@ Publisher: Splunk <br>
 Connector Version: 4.1.0 <br>
 Product Vendor: Palo Alto Networks <br>
 Product Name: WildFire <br>
-Minimum Product Version: 6.3.0
+Minimum Product Version: 7.0.0
 
 This app supports file detonation for forensic file analysis on the Palo Alto Networks WildFire sandbox
 
