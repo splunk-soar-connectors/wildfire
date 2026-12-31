@@ -743,7 +743,7 @@ class WildfireConnector(BaseConnector):
                 method="post",
                 data=data,
                 additional_succ_codes={404: consts.WILDFIRE_MESSAGE_REPORT_PENDING},
-                parse_response=False if url else True,
+                parse_response=not url,
             )
 
             if phantom.is_fail(ret_val):
