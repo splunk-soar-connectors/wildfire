@@ -1,4 +1,4 @@
-# File: wildfire_connector.py
+# This source file is wildfire_connector.py.
 #
 # Copyright (c) 2016-2026 Splunk Inc.
 #
@@ -273,7 +273,6 @@ class WildfireConnector(BaseConnector):
             report["process"] = self._normalize_children_into_list(
                 report.get("process_created", {})
             )
-            # self._normalize_into_list(report, 'process_list')
             self._normalize_into_list(report, "process_tree")
             report["summary"] = self._normalize_children_into_list(report.get("summary", {}))
             report["process_list"] = self._normalize_children_into_list(
@@ -1370,7 +1369,7 @@ def main():
             login_url = WildfireConnector._get_phantom_base_url() + "/login"
 
             print("Accessing the Login page")
-            # nosemgrep: python.requests.best-practice.use-timeout.use-timeout
+            # nosemgrep: python.requests.best-practice.use-timeout.use-timeout  # noqa: ERA001
             r = requests.get(login_url, verify=verify)
             csrftoken = r.cookies["csrftoken"]
 
