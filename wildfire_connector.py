@@ -209,7 +209,7 @@ class WildfireConnector(BaseConnector):
                     ), None
 
                 parameter = int(parameter)
-            except:
+            except BaseException:
                 return action_result.set_status(
                     phantom.APP_ERROR, consts.WILDFIRE_INVALID_INT.format(param=key)
                 ), None
@@ -245,7 +245,7 @@ class WildfireConnector(BaseConnector):
             else:
                 error_code = "Error code unavailable"
                 error_message = "Unknown error occurred. Please check the asset configuration and|or action parameters."
-        except:
+        except BaseException:
             error_code = "Error code unavailable"
             error_message = "Unknown error occurred. Please check the asset configuration and|or action parameters."
 
@@ -330,7 +330,7 @@ class WildfireConnector(BaseConnector):
                     detail = error.get("error-message", None)
                 else:
                     detail = None
-            except:
+            except BaseException:
                 detail = None
 
         if "html" in response.headers.get("Content-Type", ""):
@@ -342,7 +342,7 @@ class WildfireConnector(BaseConnector):
                 error_text = soup.text
                 error_text_list = list(filter(None, error_text.split("\n")))
                 detail = error_text_list[0]
-            except:
+            except BaseException:
                 detail = "Cannot parse error details"
 
         if detail:
@@ -1059,7 +1059,7 @@ class WildfireConnector(BaseConnector):
                 verdict_analysis_time = response["get-verdict-info"]["analysis_time"]
                 verdict_url = response["get-verdict-info"]["url"]
                 verdict_valid = response["get-verdict-info"]["valid"]
-            except:
+            except BaseException:
                 return action_result.set_status(
                     phantom.APP_ERROR, "Verdict could not be retrieved"
                 ), None
